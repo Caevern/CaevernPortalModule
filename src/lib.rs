@@ -1,3 +1,5 @@
+use std::format;
+
 use caevern_sdk::{
     game::{self, log},
     networking,
@@ -16,6 +18,14 @@ pub extern "C" fn init() {
 
     if let Some(portal) = portal {
         log(&format!("Portal ID: {}", portal.get_id()));
+
+        let portal_tags = portal.get_tags();
+        let portal_destination: usize = portal_tags
+            .iter()
+            .find_map(|tag| tag.strip_prefix("world_")?.parse::<usize>().ok())
+            .unwrap_or(0);
+        networking::cache_world(portal_destination);
+
         unsafe {
             PORTAL = Some(portal);
         }
@@ -40,12 +50,21 @@ pub extern "C" fn update(_dt: f32) {
         let portal_position = portal.get_position();
         let player_position = player.get_position();
 
+        let portal_tags = portal.get_tags();
+        let portal_destination: usize = portal_tags
+            .iter()
+            .find_map(|tag| tag.strip_prefix("world_")?.parse::<usize>().ok())
+            .unwrap_or(0);
+
         let distance = (portal_position.0 - player_position.0).abs()
             + (portal_position.2 - player_position.2).abs();
 
         if distance < 0.5 {
-            log("Player is near the portal, connecting to server 1");
-            networking::connect(1);
+            log(&format!(
+                "Player is near the portal, connecting to server {}",
+                portal_destination
+            ));
+            networking::connect(portal_destination);
         }
     }
 }

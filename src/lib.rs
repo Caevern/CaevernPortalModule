@@ -26,7 +26,6 @@ pub extern "C" fn init() {
             .iter()
             .find_map(|tag| tag.strip_prefix("world_")?.parse::<usize>().ok())
             .unwrap_or(0);
-        networking::cache_world(portal_destination);
 
         unsafe {
             IS_CHECKING_CACHE = true;
@@ -39,6 +38,8 @@ pub extern "C" fn init() {
             unsafe {
                 IS_CACHED = true;
             }
+        } else {
+            networking::cache_world(portal_destination);
         }
 
         unsafe {

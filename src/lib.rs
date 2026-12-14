@@ -8,6 +8,8 @@ use caevern_sdk::{
 
 static mut PORTAL: Option<Object> = None;
 static mut PLAYER: Option<Player> = None;
+static mut IS_CHECKING_CACHE: bool = false;
+static mut IS_CACHED: bool = false;
 
 #[unsafe(no_mangle)]
 pub extern "C" fn init() {
@@ -27,6 +29,19 @@ pub extern "C" fn init() {
         networking::cache_world(portal_destination);
 
         unsafe {
+            IS_CHECKING_CACHE = true;
+        }
+        let is_world_cached = networking::is_world_cached(portal_destination);
+        unsafe {
+            IS_CHECKING_CACHE = false;
+        }
+        if is_world_cached {
+            unsafe {
+                IS_CACHED = true;
+            }
+        }
+
+        unsafe {
             PORTAL = Some(portal);
         }
     } else {
@@ -44,6 +59,7 @@ pub extern "C" fn init() {
 pub extern "C" fn update(_dt: f32) {
     let portal = unsafe { PORTAL };
     let player = unsafe { PLAYER };
+
     if let Some(portal) = portal
         && let Some(player) = player
     {
@@ -55,6 +71,23 @@ pub extern "C" fn update(_dt: f32) {
             .iter()
             .find_map(|tag| tag.strip_prefix("world_")?.parse::<usize>().ok())
             .unwrap_or(0);
+
+        if !unsafe { IS_CACHED } && !unsafe { IS_CHECKING_CACHE } {
+            unsafe {
+                IS_CHECKING_CACHE = true;
+            }
+            let is_world_cached = networking::is_world_cached(portal_destination);
+            unsafe {
+                IS_CHECKING_CACHE = false;
+            }
+            if is_world_cached {
+                unsafe {
+                    IS_CACHED = true;
+                }
+            } else {
+                return;
+            }
+        }
 
         let distance = (portal_position.0 - player_position.0).abs()
             + (portal_position.2 - player_position.2).abs();
